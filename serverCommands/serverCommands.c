@@ -2,36 +2,6 @@
 #include <string.h>
 #include <stdio.h>
 
-const char* get_command_name(CommandType commandType) {
-  switch (commandType) {
-    case COMMAND_UNKNOWN: {
-      return "UNKNOWN";
-    }
-    case COMMAND_GET_SCHEDULE: {
-      return "GET_SCHEDULE";
-    }
-    case COMMAND_GET_DEPARTURES: {
-      return "GET_DEPARTURES";
-    }
-    case COMMAND_GET_ARRIVALS: {
-      return "GET_ARRIVALS";
-    }
-    case COMMAND_REPORT_DELAY: {
-      return "REPORT_DELAY";
-    }
-    case COMMAND_QUIT: {
-      return "QUIT";
-    }
-    case COMMAND_UPDATE_ETA: {
-      return "UPDATE_ETA";
-    }
-    default: {
-      return "UNKNOWN";
-    }
-  }
-}
-
-
 void transform_raw_command(const char* raw_command, Command* transformed_command) {
   memset(transformed_command, 0, sizeof(Command));
   strncpy(transformed_command->raw_line, raw_command, MAXIMUM_LEN_OF_A_LINE - 1);
@@ -84,3 +54,10 @@ void transform_raw_command(const char* raw_command, Command* transformed_command
      strncpy(transformed_command->argument2, arguments[1], sizeof(transformed_command->argument1) - 1);
    }
 }
+
+
+
+
+
+
+
