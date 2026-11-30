@@ -23,7 +23,6 @@ typedef struct {
   char arguments_count;
 } Command;
 
-const char* get_command_name(CommandType commandType);
 void transform_raw_command(const char* raw_command, Command* transformed_command);
 
 #endif
