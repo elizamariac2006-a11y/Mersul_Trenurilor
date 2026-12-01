@@ -13,7 +13,7 @@
 #include <stdbool.h>
 
 typedef struct {
-  int client_fd;
+  struct sockaddr_in client_fd;
   CommandQueue* command_queue;
 } clientQueue;
 
@@ -78,7 +78,44 @@ int main(int argc, char* argv[]) {
 //    printf("%s ", arguments[i]);
 //  }
 //
+  if(argc != 2) {
+    printf("[server] Example on how to start the server..: \" ./server/server <port> \"\n");
+    return 1;
+  }
+
+  int port = atoi(argv[1]);
+  struct sockaddr_in server;
+  struct sockaddr_in client;
+  int sd, on = 1;
   
+  sd = socket(AF_INET, SOCK_STREAM, 0);
+  if(sd < 0) {
+    perror("[server] error at socket() !!!");
+    return 1;
+  }
+
+  if(setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) == -1) {
+    perror("[server] error at setsockopt() !!!");
+    return 1;
+  } 
   
-  return 0;
+  memset(&server, 0, sizeof(server));
+  server.sin_family = AF_INET;
+  server.sin_addr.s_addr = INADDR_ANY;
+  server.sin_port = htons((uint16_t)port);
+
+  if(bind(sd, (struct sockaddr*) &server, sizeof(server)) == -1) {
+    perror("[server] error at bind() !!!");
+    return 1;
+  }
+  
+  if(listen(sd, 16) < 0) {
+    perror("[server] error at listen() !!!");
+    return 1;
+  }
+
+  printf("[server] listening...");
+
+  close(sd);
+  return 0; 
 }
