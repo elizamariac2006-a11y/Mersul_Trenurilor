@@ -22,7 +22,7 @@ typedef struct {
 //comenzile au 1, 2 sau 0 parametrii. daca clientl trimite parametrii gresit(gen 2 par in loc de unul) maybe o eroare ? 
 //pot din prima nici sa nu apelez functia asta 
 //pot avea si ceva comanda man sa trimit instructiuni cu comensile idk vad mai tarziu
-  char arguments_count;
+  int arguments_count;
 } Command;
 
 bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count, int* quit_called); //verific
