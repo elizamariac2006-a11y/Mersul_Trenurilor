@@ -1,7 +1,7 @@
 #ifndef SERVER_COMMANDS
 #define SERVER_COMMANDS
 
-
+#include <stdbool.h>
 #define MAXIMUM_LEN_OF_A_LINE 1024
 typedef enum {
   COMMAND_UNKNOWN, // comanda necunoscuta
@@ -25,4 +25,6 @@ typedef struct {
   char arguments_count;
 } Command;
 
+bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count, int* quit_called); //verific
+//si returnez sa fie o comanda valida cu nr corect de argumente
 #endif
