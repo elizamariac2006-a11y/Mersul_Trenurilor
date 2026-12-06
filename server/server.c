@@ -1,92 +1,42 @@
 #include "../serverCommands/serverCommands.h"
-#include "../commandQueue/commandQueue.h"
-#include <sys/types.h>
+#include "../threadPool/threadPool.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <errno.h>
 #include <unistd.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <pthread.h>
-#include <stdbool.h>
+#include <stdint.h>
 
-typedef struct {
-  struct sockaddr_in client_fd;
-  CommandQueue* command_queue;
-} clientQueue;
+#define NUMBER_OF_WORKERS 5
+#define QSIZE 64
 
-bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count) {
-  char copy_of_raw_input_line[MAXIMUM_LEN_OF_A_LINE];
-  strncpy(copy_of_raw_input_line, raw_input_line, MAXIMUM_LEN_OF_A_LINE - 1); 
-  copy_of_raw_input_line[MAXIMUM_LEN_OF_A_LINE - 1] = '\0';
-  int words_count = 0;
+static volatile sig_atomic_t g_stop = 0;
 
-  ssize_t length = strlen(copy_of_raw_input_line);
-  while(length > 0 && (copy_of_raw_input_line[length - 1] == '\n' || copy_of_raw_input_line[length - 1] == '\r')) {
-    length--;
-    copy_of_raw_input_line[length] == '\0';
-  }
-
-  char* p = strtok(copy_of_raw_input_line, " \t");
-  while(p != NULL && words_count < 3) {
-    strncpy(arguments[words_count], p, 127);
-    arguments[words_count][127] = '\0';
-    words_count++;
-    p = strtok(NULL, " \t");
-  }
-  *arguments_count = words_count;
-  
-  if(strcmp(arguments[0], "QUIT") == 0 || strcmp(arguments[0], "MAN") == 0) {
-    if(words_count != 0) {
-        return false;
-      }
-      return true;
-  }
-
-  if(strcmp(arguments[0], "GET_SCHEDULE") == 0 || strcmp(arguments[0], "GET_DEPARTURES") == 0 ||
-     strcmp(arguments[0], "GET_ARRIVALS") == 0) {
-    if(words_count != 2) {
-        return false;
-      }
-      return true;
-  }
-
-  if(strcmp(arguments[0], "REPORT_EARLY") == 0 || strcmp(arguments[0], "REPORT_DELAY") == 0) {
-    if(words_count != 3) {
-        return false;
-      }
-      return true;
-  }
- 
-  return false;
+static void handle_stop(int sig) {
+  (void)sig;
+  g_stop = 1;
 }
 
 int main(int argc, char* argv[]) {
-//  char arguments[3][128] = {{0}};
-//  int arguments_count = 0;
-//  bool a = command_is_valid("GET_SCHEDULE 11:00 aaabbbb ccc", arguments, &arguments_count);
-//
-//  if(arguments_count < 0) {
-//    printf("The command given is empty..\n");
-//  }
-//  
-//  printf("Type of command: %s\n", arguments[0]);
-//  printf("Arguments: ");
-//  for(int i = 1; i < arguments_count; i++) {
-//    printf("%s ", arguments[i]);
-//  }
-//
   if(argc != 2) {
     printf("[server] Example on how to start the server..: \" ./server/server <port> \"\n");
     return 1;
   }
-
+  
   int port = atoi(argv[1]);
+
+  if (port <= 0 || port > 65535) {
+    printf("[server] invalid port number.. try again...");
+    return 1;
+  }
+  
   struct sockaddr_in server;
-  struct sockaddr_in client;
-  int sd, on = 1;
+  int sd, on;
+  on = 1;
   
   sd = socket(AF_INET, SOCK_STREAM, 0);
   if(sd < 0) {
@@ -97,8 +47,8 @@ int main(int argc, char* argv[]) {
   if(setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) == -1) {
     perror("[server] error at setsockopt() !!!");
     return 1;
-  } 
-  
+  }  
+
   memset(&server, 0, sizeof(server));
   server.sin_family = AF_INET;
   server.sin_addr.s_addr = INADDR_ANY;
@@ -108,14 +58,66 @@ int main(int argc, char* argv[]) {
     perror("[server] error at bind() !!!");
     return 1;
   }
-  
+
   if(listen(sd, 16) < 0) {
     perror("[server] error at listen() !!!");
     return 1;
   }
 
-  printf("[server] listening...");
+  sigset_t stop_set, old_set;
+  sigemptyset(&stop_set);
+  sigaddset(&stop_set, SIGINT);
+  sigaddset(&stop_set, SIGTERM);
 
+  int rc = pthread_sigmask(SIG_BLOCK, &stop_set, &old_set);
+  if(rc != 0) {
+    fprintf(stderr, "pthread_sigmask: %s\n", strerror(rc)); 
+    return 1;
+  }
+
+  threadpool_t *pool = threadpool_create(NUMBER_OF_WORKERS, QSIZE);
+  if(!pool) {
+    return 1;
+  }
+
+  struct sigaction sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_handler = handle_stop;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = 0;
+  if(sigaction(SIGINT, &sa, NULL) < 0 || sigaction(SIGTERM, &sa, NULL) < 0 ) {
+    perror("sigaction");
+    return 1;
+  }
+
+  rc = pthread_sigmask(SIG_SETMASK, &old_set, NULL);
+  if(rc != 0) {
+     fprintf(stderr, "pthread_sigmask: %s\n", strerror(rc));
+     return 1;
+  }
+  
+  printf("[server] listening on port %d...\n", port);
+
+  while(!g_stop) {
+    struct sockaddr_in client;
+    socklen_t len = sizeof(client);
+    int cl = accept(sd, (struct sockaddr *)&client, &len);
+    if(cl < 0) {
+      if(errno != EINTR) {
+        perror("accept");
+      }
+
+      continue;
+    }
+
+    if(threadpool_add(pool, cl) < 0) {
+      fprintf(stderr, "[server] Pool shutting down, rejecting client..\n");
+      break;
+    }
+  }
+
+  fprintf(stderr, "\n\nShutting down: no new clients, waiting for the workers to stop their processes..\n\n");
   close(sd);
+  threadpool_destroy(pool);
   return 0; 
 }
