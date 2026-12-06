@@ -1,5 +1,6 @@
-#include "./serverCommand.h"
-
+#include "./serverCommands.h"
+#include <string.h>
+#include <sys/types.h>
 
 bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count, int* quit_called) {
   char copy_of_raw_input_line[MAXIMUM_LEN_OF_A_LINE];
@@ -17,12 +18,13 @@ bool command_is_valid(const char* raw_input_line, char arguments[][128], int* ar
     copy_of_raw_input_line[length] = '\0';
   }
 
-  char* p = strtok(copy_of_raw_input_line, " \t");
+  char *save = NULL;
+  char* p = strtok_r(copy_of_raw_input_line, " \t", &save);
   while(p != NULL && words_count < 3) {
     strncpy(arguments[words_count], p, 127);
     arguments[words_count][127] = '\0';
     words_count++;
-    p = strtok(NULL, " \t");
+    p = strtok_r(NULL, " \t", &save);
   }
   *arguments_count = words_count;
   
