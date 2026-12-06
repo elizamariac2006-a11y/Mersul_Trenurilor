@@ -59,7 +59,6 @@ threadpool_t *threadpool_create(int number_of_threads, int size_of_queue) {
 
     thread_pool->number_of_threads = i + 1;
   }
-  thread_pool->shutdown = 0;
 
   return thread_pool;
 } 
@@ -141,6 +140,8 @@ void *pool_worker(void *arg) {
 
     handle_client(client);
   } 
+
+  return NULL;
 }
 
 void handle_client(int client) {
@@ -171,7 +172,7 @@ void handle_client(int client) {
         char arguments[3][128] = {{0}};
         int arguments_count = 0;
         
-        bool valid =  command_is_valid(line, &arguments, &arguments_count, &quit_called);
+        bool valid =  command_is_valid(line, arguments, &arguments_count, &quit_called);
         if(!valid) {
           const char* error_message = "ERROR The given line is invalid... please call MAN command to read the availabe commands..\n";
           if(pool_write_all(client, error_message, strlen(error_message)) < 0) {
@@ -180,8 +181,8 @@ void handle_client(int client) {
           }
         } else {
           char ok_message[1024];
-          snprintf(ok_message, sizeof(ok_message), "OK Command '%s' recognised\n", arguments[0],);
-          if(pool_write_all(client, o_message, strlen(ok_message)) < 0) {
+          snprintf(ok_message, sizeof(ok_message), "OK Command '%s' recognised\n", arguments[0]);
+          if(pool_write_all(client, ok_message, strlen(ok_message)) < 0) {
             close(client);
             return;
           }
@@ -203,6 +204,7 @@ void handle_client(int client) {
             close(client);
             return;
           }
+          break;
         }
       }
     }
@@ -226,5 +228,4 @@ int pool_write_all(int client, const char* p, size_t n) {
 
   return 0;
 }
-
 
