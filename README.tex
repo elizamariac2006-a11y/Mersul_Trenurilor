@@ -6,6 +6,7 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{url}
 
 \begin{document}
 
@@ -21,7 +22,7 @@ Aceasta aplicatie are rolul de a permite utilizatorilor sa observe si sa modific
 \section{Tehnologii Aplicate}
 Aplicatia este dezvoltata in programul C pentru platformele Linux si utilizeaza:
 \begin{itemize} 
-   \item \textbf{Protocol TCP} pentru comunicarea dintre server si client. Motivatia din spatele alegerii acestui tip de protocol este dorirea unei arhitecturi cat mai fiabile si ordonate. Totodata acest protocol garanteaza si un schimb de mesage dintre client si server fara pierderi de octeti.
+   \item \textbf{Protocol TCP} pentru comunicarea dintre server si client. Motivatia din spatele alegerii acestui tip de protocol este dorirea unei arhitecturi cat mai fiabile si ordonate. Totodata acest protocol garanteaza si un schimb de mesaje dintre client si server fara pierderi de octeti.
    \item Concurenta bazata pe \textbf{multi-threading}, si implicit folosirea unui \textbf{Thread Pool} (workers) pentru tratarea clientilor de catre server. Optarea pentru acest pattern de dezvoltare (in defavoarea unei abordari care sa foloseasca o arhitectura de tipul thread-per-client) garanteaza folosirea a mai putine resurse (aici fiind vizata in mod special \textbf{memoria}). Avem deci un numar fixat de fire de executie care servesc clientii, acestia din urma fiind stocati si preluati dintr-o coada protejata de un mutex si de doua variabile de conditii.
    \item Semnalele precum SIGINT si SIGTERM sunt procesate de catre serverul principal, fiind mascate pentru workeri(in threaduri), permitand oprirea gratioasa a serverului si eliberarea controlata a resurselor.
 \end{itemize}
@@ -41,18 +42,18 @@ Arhitectura curenta a aplicatiei in momentul actual organizeaza codul in mai mul
 \item \textbf{Thread Pool}
 \begin{itemize} 
    \item Localizare: threadPool/threadPool.h
-   \item Aici este implementata coada circulara in care sunt stocati clientii. Aceasta este protejata de un mutex ( $pthread\_mutex\_t$  $mutex$ ) si doua variabile de conditii ( $pthread\_cond\_t$  $not\_empty$, $pthread\_cond\_t$  $not\_full$ ) pentru a impiedica suprascrierea datelor intr-un scenariu de concurenta(doi workeri nu ar trebui sa modifice ambii head-ul sau tail-ul cozii in acelasi timp de exemplu, unul din ei ar putea ajunge astfel sa citeasca date gresit si sa acceseze o zona de memorie invalida/neinitializata). Aici se gaseste si pool-ul cu firele de executie care urmeaza sa preia si sa insereze date in coada mentionata mai sus.
-   \item Fiecare fir(thread / worker) extrage un descriptor care este asociat unui client (lucru ce se intampla in functia $pool\_worker$, in care mutexul si variabilele de conditii asigura protejarea si accesarea sigura a datelor din coada de catre threaduri) citeste pe rand comenzile acestuia(o comanda se incheie la deimitatorul new line) si invoca modulul de validare a comenzilor. Dupa validarea comenzii se pregateste raspunsul (in cazul in care comanda introdusa nu e valida se trimite un mesaj de eroare, iar in cazul in care aceasta este corecta se trimite un mesaj de confirmare)  asteptat de catre client si se trimite catre acesta (functia $handle\_client$ impreuna cu ajutorul functiei $pool\_write\_all$ pentru scriere se ocupa efectiv de acest "schimb de mesage" dintre server si client).
-   \item Aici sunt implementate si functiile care au rolul de creeare/distrugere a cozii de descriptori si a pool-ului de threaduri ($threadpool\_create$, $threadpool\_destroy$), si de adaugare a descriptorilor in coada($threadpool\_asd$).
+   \item Aici este implementata coada circulara in care sunt stocati clientii. Aceasta este protejata de un mutex ( \texttt{pthread\_mutex\_t}  \texttt{mutex} ) si doua variabile de conditii (\texttt{pthread\_cond\_t},  \texttt{not\_empty}, \texttt{pthread\_cond\_t}  \texttt{not\_full}) pentru a impiedica suprascrierea datelor intr-un scenariu de concurenta(doi workeri nu ar trebui sa modifice ambii head-ul sau tail-ul cozii in acelasi timp de exemplu, unul din ei ar putea ajunge astfel sa citeasca date gresit si sa acceseze o zona de memorie invalida/neinitializata). Aici se gaseste si pool-ul cu firele de executie care urmeaza sa preia si sa insereze date in coada mentionata mai sus.
+   \item Fiecare fir(thread / worker) extrage un descriptor care este asociat unui client (lucru ce se intampla in functia \texttt{pool\_worker}, in care mutexul si variabilele de conditii asigura protejarea si accesarea sigura a datelor din coada de catre threaduri) citeste pe rand comenzile acestuia(o comanda se incheie la delimitatorul new line) si invoca modulul de validare a comenzilor. Dupa validarea comenzii se pregateste raspunsul (in cazul in care comanda introdusa nu e valida se trimite un mesaj de eroare, iar in cazul in care aceasta este corecta se trimite un mesaj de confirmare)  asteptat de catre client si se trimite catre acesta (functia \texttt{handle\_client} impreuna cu ajutorul functiei \texttt{pool\_write\_all} pentru scriere se ocupa efectiv de acest "schimb de mesage" dintre server si client).
+   \item Aici sunt implementate si functiile care au rolul de creare/distrugere a cozii de descriptori si a pool-ului de threaduri (\texttt{threadpool\_create}, \texttt{threadpool\_destroy}), si de adaugare a descriptorilor in coada(\texttt{threadpool\_add}).
 \end{itemize}
 
 
 \item \textbf{Validarea mesajului clientului}
 \begin{itemize}
-    \item Localizare: serverCommands/servercommands.h
+    \item Localizare: serverCommands/serverCommands.h
     \item Aici regasim o functie care primeste comanda introdusa de client si o valideaza. Aceasta trebuie sa urmeze un set de reguli prestabilit(detaliat mai in detaliu in sectiunea urmatoare) si in cazul in care acestea nu sunt indeplinite se returneaza fals.
     \item Tot in cadrul acestei functii se si salveaza argumentele cu care vine comanda impreuna cu numarul lor.
-    \item fisierul contine si o structura de date si un enum care vor fi folosite in varianta finala a aplicatiei pentru a retine, implementa si procesa mai usor comenzile primite de server.
+    \item Fisierul contine si o structura de date si un enum care vor fi folosite in varianta finala a aplicatiei pentru a retine, implementa si procesa mai usor comenzile primite de server.
 \end{itemize}
 
 \item \textbf{Clientul}
@@ -89,13 +90,13 @@ Comenzi valide pe care serverul le recunoaste, si ce vor face acestea in versiun
 \end{itemize}
 
 \textbf{REPORT\_DELAY} \begin{itemize}
-    \item accepta doi parametrii care reprezinta un tren si un numar de minute (returneaza eroare daca sunt mai putin de doi paramterii, iar in cazul in care sunt 3 sau mai multi parametrii va lua ia in considerare doar pe primii doi)
+    \item accepta doi parametrii care reprezinta un tren si un numar de minute (returneaza eroare daca numarul de parametrii este diferit de 2, iar in cazul in care sunt 3 sau mai multi parametrii va lua in considerare doar pe primii doi)
     \item actualizeaza datele despre respectivul tren, mai exact cele legate de sosire (cu numarul de minute dat mai tarziu).
     \item exemplu de utilizare: \texttt{REPORT\_DELAY IC501 23}
 \end{itemize}
 
 \textbf{REPORT\_EARLY} \begin{itemize}
-    \item accepta doi parametrii care reprezinta un tren si un numar de minute (returneaza eroare daca sunt mai putin de doi paramterii, iar in cazul in care sunt 3 sau mai multi parametrii va lua ia in considerare doar pe primii doi)
+    \item accepta doi parametrii care reprezinta un tren si un numar de minute (returneaza eroare daca numarul de paramterii este diferit de 2, iar in cazul in care sunt 3 sau mai multi parametrii va lua in considerare doar pe primii doi)
     \item actualizeaza datele despre respectivul tren, mai exact cele legate de sosire (cu numarul de minute dat mai devreme).
     \item exemplu de utilizare: \texttt{REPORT\_EARLY IC501 23}
 \end{itemize}
@@ -126,7 +127,7 @@ Mai jos se regasesc raspunsurile actuale ale serverului (in sectiunea 6 sunt det
 Trei scenarii reale in cazul unei executii cu succes:
 \begin{itemize}
     \item Interogarea programului de sosiri ale trenurilor la o anumita ora: \texttt{GET\_ARRIVALS 10:00}
-    item Interogarea programului de plecari ale trenurilor la o anumita ora: \texttt{GET\_ARRIVALS 13:00}
+    \item Interogarea programului de plecari ale trenurilor la o anumita ora: \texttt{GET\_DEPARTURES 13:00}
     \item Raportarea unei intarzieri de x minute pentru un tren anume: \texttt{REPORT\_DELAY IR1624 16}
 \end{itemize}
 
@@ -134,13 +135,37 @@ Trei scenarii reale in cazul unei executii cu esec:
 \begin{itemize}
     \item Numar incorect de parametrii la comenzile \texttt{MAN}, \texttt{QUIT}, \texttt{GET\_SCHEDULE}, \texttt{GET\_ARRIVALS}, \texttt{GET\_DEPARTURES}.
     \item Introducerea unei sir de caractere de peste 1024 octeti.
-    \item Introducerea unei comenzi invalide care nu se regaseste in lista de mai sus (de exmemplu \texttt{hello world}).
+    \item Introducerea unei comenzi invalide care nu se regaseste in lista de mai sus (de exemplu \texttt{hello world}).
 \end{itemize}
 
 \section{Concluzii}
-Aplicatia lasa deschisa posibilitatea unor numar mare de imbunatatiri:
+Aplicatia lasa deschisa posibilitatea unui numar mare de imbunatatiri care sunt bazate pe arhitectura curenta:
 \begin{itemize}
-    \item retinerea comenzilor primite de server in structura declarata in serverCommands/serverCommands.h si retrunarea unor date reale despre mersul trenurilor in cazul comenzilor valide.
     \item retinerea intr-un fisier xml a datelor despre mersul trenurilor care va reprezenta o zona de memorie partajata intre threaduri 
+    \item retinerea comenzilor primite de server in structura declarata in serverCommands/serverCommands.h si returnarea unor date reale despre mersul trenurilor in cazul comenzilor valide.
+    \item adaugarea unui \textbf{main-thread} care sa foloseasca \textbf{epoll} pentru a urmari clientii, iar workerii doar vor procesa efectiv comenzile si extrage datele necesare. Mai exact, partea de citire a comenzilor de la clienti (care in momentul actual poate incetini activitatea serverului daca se conecteaza mai multi clienti "lenti") nu va mai fi realizata de threaduri, ci de acest main-thread.
+    \item validarea mai detaliata a comenzilor de la clienti (de exemplu introducerea unei ore sau a unui tren valide).
 \end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{medium1}
+\url{https://medium.com/@m-ibrahim.research/mastering-epoll-the-engine-behind-high-performance-linux-networking-85a15e6bde90}
+\bibitem{lab07}
+\url{https://education-hub.adrian-cert.workers.dev/computer-networks/labs/lab07/}
+\bibitem{lab10}
+\url{https://education-hub.adrian-cert.workers.dev/computer-networks/labs/lab10/}
+\bibitem{gfg1}
+\url{https://www.geeksforgeeks.org/linux-unix/condition-wait-signal-multi-threading/}
+\bibitem{gfg2}
+\url{https://www.geeksforgeeks.org/cpp/strtok-strtok_r-functions-c-examples/}
+\bibitem{gfg3}
+\url{https://www.geeksforgeeks.org/c/thread-functions-in-c-c/}
+\bibitem{staxkoverflow1}
+\url{https://stackoverflow.com/questions/230003/thread-vs-threadpool}
+\bibitem{medium2}
+\url{https://medium.com/@ashutoshongithub/what-is-a-thread-pool-why-do-we-need-it-why-it-exists-and-how-to-size-it-optimally-8f321d7f643b}
+\bibitem{github1}
+\url{https://github.com/Pithikos/C-Thread-Pool/blob/master/thpool.c}
+\end{thebibliography}
+
 \end{document}
