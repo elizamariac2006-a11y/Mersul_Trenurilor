@@ -74,7 +74,8 @@ int main(int argc, char* argv[]) {
     fprintf(stderr, "pthread_sigmask: %s\n", strerror(rc)); 
     return 1;
   }
-
+  
+  signal(SIGPIPE, SIG_IGN);
   threadpool_t *pool = threadpool_create(NUMBER_OF_WORKERS, QSIZE);
   if(!pool) {
     return 1;
