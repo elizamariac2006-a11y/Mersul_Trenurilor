@@ -27,4 +27,6 @@ typedef struct {
 
 bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count, int* quit_called); //verific
 //si returnez sa fie o comanda valida cu nr corect de argumente
+bool hour_is_valid(const char* hour); // verific daca ora pe care o am ca parametru de la client e valida.
+bool character_is_cif(const char character); //1, 2,... 9, 0 - true; altceva - false
 #endif
