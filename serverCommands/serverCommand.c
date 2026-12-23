@@ -1,6 +1,8 @@
 #include "./serverCommands.h"
 #include <string.h>
 #include <sys/types.h>
+#include <stdio.h>
+
 
 bool command_is_valid(const char* raw_input_line, char arguments[][128], int* arguments_count, int* quit_called) {
   char copy_of_raw_input_line[MAXIMUM_LEN_OF_A_LINE];
@@ -61,4 +63,47 @@ bool command_is_valid(const char* raw_input_line, char arguments[][128], int* ar
   }
  
   return false;
+}
+
+
+bool character_is_cif(const char character) {
+  if(character >= '0' && character <= '9') {
+    return true;
+  }
+  
+  return false;
+}
+
+
+//11:00 -> 5 caractere
+bool hour_is_valid(const char* hour) {
+  int hour_len = strlen(hour);
+  if(hour_len != 5) {
+    return false;
+  }
+
+  if(!character_is_cif(hour[0]) || !character_is_cif(hour[1])) {
+    return false;
+  }
+
+  if(hour[2] != ':') {
+    return false;
+  }
+
+  if(!character_is_cif(hour[3]) || !character_is_cif(hour[4])) {
+    return false;
+  }
+
+  int number;
+  number = (int)((int)(hour[0] - '0') * 10 + (int)(hour[1] - '0'));
+  printf("[debug] %d\n", number);
+  if(number >= 24) {
+    return false;
+  }
+  number = (int)((int)(hour[3] - '0') * 10 + (int)(hour[4] - '0'));
+  printf("[debug] %d\n", number);
+  if(number >= 60) {
+    return false;
+  }
+  return true;
 }
