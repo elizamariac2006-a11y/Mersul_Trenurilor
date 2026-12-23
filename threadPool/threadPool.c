@@ -180,16 +180,24 @@ void handle_client(int client) {
             return;
           }
         } else {
-          char ok_message[1024];
-          snprintf(ok_message, sizeof(ok_message), "OK Command '%s' recognised\n", arguments[0]);
-          if(pool_write_all(client, ok_message, strlen(ok_message)) < 0) {
-            close(client);
-            return;
-          }
+          if(arguments_count == 2 && !hour_is_valid(arguments[1])) {
+            const char* error_message = "ERROR The given HOUR is invalid... please call MAN command to read the valid format for it..\n";
+            if(pool_write_all(client, error_message, strlen(error_message)) < 0) {
+              close(client);
+              return;
+            } 
+          } else {
+            char ok_message[1024];
+            snprintf(ok_message, sizeof(ok_message), "OK Command '%s' recognised\n", arguments[0]);
+            if(pool_write_all(client, ok_message, strlen(ok_message)) < 0) {
+              close(client);
+              return;
+            }
           
-          if(quit_called) {
-            close(client);
-            return;
+            if(quit_called) {
+              close(client);
+              return;
+            }
           }
         }
         line_len = 0;
