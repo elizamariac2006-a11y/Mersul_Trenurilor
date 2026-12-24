@@ -9,6 +9,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #define MAXIMUM_LEN_OF_A_LINE 1024
 
@@ -29,40 +30,61 @@ int write_message(int server, const char* message, size_t message_len) {
   return 0;
 }
 
-//prrimesc de la server mesaj 
-//retrunez ce a trimis serverul in message(pointer) si dau return la dimensiuneea mesajului
-ssize_t read_message(int server, char* message, size_t maximum_len) {
-  size_t i;
-  i = 0;
-  while(i < maximum_len - 1) {
-    char character;
-    ssize_t r = recv(server, &character, 1, 0);
-
-    if (r < 0) {
+static int read_all_message(int server, char* message, size_t maximum_chars) {
+  size_t read_chars = 0;
+  while(read_chars < maximum_chars) {
+    ssize_t current_read = recv(server, message + read_chars, maximum_chars - read_chars, 0);
+    if(current_read < 0) {
       if(errno == EINTR) {
-        continue;
+        continue;    
       }
       perror("[client] error at recv !!!");
       return -1;
     }
 
-    if(r == 0) {
-      if(i == 0) {
+    if(current_read == 0) {
+      return 0; //s a terminat conexiunea
+    }
+
+    read_chars += (size_t)current_read;
+  }
+
+  return 1;
+}
+
+//returneaza cate linii are mesajul
+//daca am in header OK 5 - ret 5
+static ssize_t read_header(int server, char* message, size_t maximum_chars) {
+  size_t index = 0;
+  while(index < maximum_chars - 1) {
+    char character;
+    ssize_t read = recv(server, &character, 1, 0);
+    if(read < 0) {
+      if(errno == EINTR) {
+        continue;
+      }
+      perror("[client] error at recv (for header)!!!");
+      return -1;
+    } 
+    
+    if(read == 0) {
+      if(index == 0) {
         return 0;
       }
-      break;
+      return (ssize_t)(index);
     }
-    
-    message[i] = character;
-    i++;
+
+    message[index] = character;
+    index++;
     if(character == '\n') {
       break;
     }
-  }
-  message[i] = '\0';
-  return (ssize_t)(i);
-}
+  }  
 
+  message[index] = '\0';
+  return (ssize_t)(index);
+}
+  
 int main(int argc, char* argv[]) {
   if(argc != 3) {
     fprintf(stderr, "Example on how to call the client..: ./client <server ip> <port> \n");
@@ -100,7 +122,6 @@ int main(int argc, char* argv[]) {
 
   printf("[client] connected to ip %s port %d\n", ip, port);
 
-  char message_got[MAXIMUM_LEN_OF_A_LINE];
   char message_sent[MAXIMUM_LEN_OF_A_LINE];
   
   while(1) {
@@ -128,17 +149,52 @@ int main(int argc, char* argv[]) {
       break;
     }
 
-    ssize_t nr = read_message(sd, message_got, sizeof(message_got));
-    if(nr <= 0) {
+    char header[64];
+    ssize_t header_r = read_header(sd, header, sizeof(header));
+    if(header_r < 0) {
       printf("[client] server disconnected\n");
       break;
     }
-
-    printf("[server] %s", message_got); 
-    len = strlen(message_got);
-    if(message_got[len - 1] != '\n') {
-      printf("\n");
+      
+    size_t message_len = 0;
+    bool is_error = true;
+    
+    if(sscanf(header, "OK %zu", &message_len) == 1) {
+      is_error = false;
+    } else if(sscanf(header, "ERROR %zu", &message_len) == 1) {
+      is_error = true;
+    } else {
+      printf("[server] %s", header);
+      continue;
     }
+
+    if(message_len > 0) {
+      char* message = malloc(message_len + 1);
+      if(!message) {
+        fprintf(stderr, "[client] error at malloc !!!");
+        break;
+      }
+ 
+      if(read_all_message(sd, message, message_len) <= 0) { 
+        free(message);
+        printf("[client] server disconnected\n");
+        break;
+      }     
+      message[message_len] = '\0';
+      if(is_error) {
+        printf("[server] OK %s\n", message);
+      } else {
+        printf("[server] ERROR %s\n", message);
+      }
+      free(message);
+    } else {
+      if(is_error) {
+        printf("[server] OK\n");
+      } else {
+        printf("[server] ERROR\n");
+      }
+    }
+
 
     if(strcmp(message_sent, "QUIT\n") == 0) {
       break;
