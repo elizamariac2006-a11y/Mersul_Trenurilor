@@ -144,6 +144,25 @@ void *pool_worker(void *arg) {
   return NULL;
 }
 
+int send_message_with_header(int client, const char* status, const char* message) {
+  size_t message_len = strlen(message);
+  char header[64];
+  
+  int header_len = snprintf(header, sizeof(header), "%s %zu\n", status, message_len);
+  if(header_len < 0 || (size_t)(header_len) >= sizeof(header)) {
+    return -1;
+  }
+
+  if(pool_write_all(client, header, (size_t)(header_len)) < 0) {
+    return -1;
+  }
+  if(message_len > 0 && pool_write_all(client, message, message_len) < 0) {
+    return -1;
+  }
+
+  return 0;
+}
+
 void handle_client(int client) {
   char received_message[1024];
   char line[1024];
@@ -174,22 +193,41 @@ void handle_client(int client) {
         
         bool valid =  command_is_valid(line, arguments, &arguments_count, &quit_called);
         if(!valid) {
-          const char* error_message = "ERROR The given line is invalid... please call MAN command to read the availabe commands..\n";
-          if(pool_write_all(client, error_message, strlen(error_message)) < 0) {
+
+          if( send_message_with_header(client, "ERROR", "The given line is invalid... please call MAN command to read the availabe commands..\n") < 0 ) {
             close(client);
             return;
           }
+
         } else {
           if(arguments_count == 2 && !hour_is_valid(arguments[1])) {
-            const char* error_message = "ERROR The given HOUR is invalid... please call MAN command to read the valid format for it..\n";
-            if(pool_write_all(client, error_message, strlen(error_message)) < 0) {
+
+            if( send_message_with_header(client, "ERROR", "The given HOUR is invalid... please call MAN command to read the valid format for it..\n") < 0 ) {
               close(client);
               return;
-            } 
-          } else {
+            }
+
+          } else if(strcmp(arguments[0], "MAN") == 0) {
+            const char* man_message = 
+              "Welcome!\n"
+              "Available commands:\n"
+              " - GET SCHEDULE: train schedule for the current day\n"
+              " - GET_DEPARTURES <hh:mm>: trains departing from hh:mm\n"
+              " - GET_ARRIVALS <hh:mm>: trains arrivinf from hh:mm\n"
+              " - REPORT_DELAY <id> <min>: report a delay\n"
+              " - QUIT: close the connection\n"
+              " - MAN: see command instructions.\n";
+
+              if( send_message_with_header(client, "ERROR", man_message) < 0) {
+                close(client);
+                return;
+              }
+
+          }else {
+
             char ok_message[1024];
             snprintf(ok_message, sizeof(ok_message), "OK Command '%s' recognised\n", arguments[0]);
-            if(pool_write_all(client, ok_message, strlen(ok_message)) < 0) {
+            if( send_message_with_header(client, "OK", ok_message) < 0 ) {
               close(client);
               return;
             }
@@ -207,11 +245,7 @@ void handle_client(int client) {
           line_len++;
         } else {
           line_len = 0;
-          const char* error_message = "ERROR!! LINE TOO LONG....\n";
-          if(pool_write_all(client, error_message, strlen(error_message)) < 0) {
-            close(client);
-            return;
-          }
+          send_message_with_header(client, "ERROR", "LINE TOO LONG....\n");
           break;
         }
       }
@@ -236,4 +270,5 @@ int pool_write_all(int client, const char* p, size_t n) {
 
   return 0;
 }
+
 
