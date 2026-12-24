@@ -12,6 +12,8 @@
 
 #define DEFAULT_SIZE_OF_THREADPOOL_QUEUE 64;
 
+
+
 typedef struct {
   int* queue;
   int head;
@@ -35,6 +37,6 @@ threadpool_t *threadpool_create(int number_of_threads, int size_of_queue);
 int threadpool_add(threadpool_t *pool, int client);
 void threadpool_destroy(threadpool_t *pool);
 int pool_write_all(int client, const char* p, size_t n);
-
+int send_message_with_header(int client, const char* status, const char* message);
 
 #endif
