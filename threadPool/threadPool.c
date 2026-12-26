@@ -218,7 +218,7 @@ void handle_client(int client) {
               " - QUIT: close the connection\n"
               " - MAN: see command instructions.\n";
 
-              if( send_message_with_header(client, "ERROR", man_message) < 0) {
+              if( send_message_with_header(client, "OK", man_message) < 0) {
                 close(client);
                 return;
               }
@@ -270,5 +270,4 @@ int pool_write_all(int client, const char* p, size_t n) {
 
   return 0;
 }
-
 
