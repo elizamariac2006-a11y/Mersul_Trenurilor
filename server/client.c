@@ -182,16 +182,16 @@ int main(int argc, char* argv[]) {
       }     
       message[message_len] = '\0';
       if(is_error) {
-        printf("[server] OK %s\n", message);
-      } else {
         printf("[server] ERROR %s\n", message);
+      } else {
+        printf("[server] OK %s\n", message);
       }
       free(message);
     } else {
       if(is_error) {
-        printf("[server] OK\n");
-      } else {
         printf("[server] ERROR\n");
+      } else {
+        printf("[server] OK\n");
       }
     }
 
@@ -205,3 +205,6 @@ int main(int argc, char* argv[]) {
   printf("bye bye\n");
   return 0;
 }
+
+
+
